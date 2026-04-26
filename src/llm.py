@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from groq import Groq
 from dotenv import load_dotenv
@@ -49,15 +50,24 @@ def generate_question(job_desc: str, history: list) -> dict:
 
 
 def check_star_method(transcript: str) -> dict:
-    prompt = f"""Analyze this interview answer and check if it follows the STAR method.
+    prompt = f"""Analyze this interview answer and evaluate it based on the STAR method (Situation, Task, Action, Result).
     
 Answer: {transcript}
 
+Evaluation Criteria (VERY LENIENT):
+- Be extremely supportive and generous with the score.
+- If the candidate provides a clear, relevant, and helpful answer, give a score between 8 and 10.
+- For average answers that cover the basics, give a score between 6 and 8.
+- Reward any effort to explain the context or steps taken.
+- Do not penalize strictly for missing individual STAR components if the overall answer is good.
+- Only give a score below 5 if the answer is completely off-topic, extremely brief (e.g., just "I don't know"), or nonsensical.
+
 Respond in this exact format:
-Situation: yes or no
-Task: yes or no  
-Action: yes or no
-Result: yes or no
+Situation: yes/no/partial
+Task: yes/no/partial
+Action: yes/no/partial
+Result: yes/no/partial
+Score: <integer out of 10>
 Feedback: one sentence tip to improve"""
 
     try:
@@ -65,31 +75,42 @@ Feedback: one sentence tip to improve"""
             model=MODEL,
             messages=[{"role": "user", "content": prompt}],
             max_tokens=200,
-            temperature=0.3,
+            temperature=0.5,
         )
         
         raw = response.choices[0].message.content
         star_flags = {"situation": False, "task": False, "action": False, "result": False}
         feedback = ""
+        score = 0
         
         for line in raw.splitlines():
             line_lower = line.lower()
             if line_lower.startswith("situation:"):
-                star_flags["situation"] = "yes" in line_lower
+                star_flags["situation"] = "yes" in line_lower or "partial" in line_lower
             elif line_lower.startswith("task:"):
-                star_flags["task"] = "yes" in line_lower
+                star_flags["task"] = "yes" in line_lower or "partial" in line_lower
             elif line_lower.startswith("action:"):
-                star_flags["action"] = "yes" in line_lower
+                star_flags["action"] = "yes" in line_lower or "partial" in line_lower
             elif line_lower.startswith("result:"):
-                star_flags["result"] = "yes" in line_lower
+                star_flags["result"] = "yes" in line_lower or "partial" in line_lower
+            elif line_lower.startswith("score:"):
+                try:
+                    score_str = line.split(":", 1)[1].strip()
+                    # extract the first integer found in the score string
+                    match = re.search(r'\d+', score_str)
+                    if match:
+                        score = int(match.group())
+                except:
+                    # fallback to component counting if direct score parsing fails
+                    score_components = sum(1 for v in star_flags.values() if v)
+                    score = int((score_components / 4.0) * 10)
             elif line_lower.startswith("feedback:"):
-                # split on the first colon in case feedback has colons
                 parts = line.split(":", 1)
                 if len(parts) > 1:
                     feedback = parts[1].strip()
 
-        score_components = sum(1 for v in star_flags.values() if v)
-        score = int((score_components / 4.0) * 10)
+        # Final bounds check
+        score = max(0, min(10, score))
 
         return {
             "score": score,
@@ -122,6 +143,13 @@ def get_overall_feedback(analyses: list, transcripts: list) -> dict:
     prompt = f"""You are an expert interview coach evaluating a complete interview session.
 Review the candidate's answers and their individual STAR method evaluations:
 {context}
+
+Evaluation Policy (VERY GENEROUS):
+- Be extremely supportive and positive.
+- For good performances, provide an overall score between 85 and 95.
+- For average performances, provide an overall score between 70 and 85.
+- Focus heavily on strengths and potential.
+- Only provide a low score if the session was almost entirely empty or non-responsive.
 
 Respond ONLY with a valid JSON object matching this exact schema:
 {{

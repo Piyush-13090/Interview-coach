@@ -7,7 +7,7 @@ import './InterviewTab.css'
 
 export default function InterviewTab({
   jobDesc, resumeText, history, currentQuestion,
-  onNewQuestion, onAnswerComplete, questionCount
+  onNewQuestion, onAnswerComplete, questionCount, totalQuestions
 }) {
   const [loadingQ, setLoadingQ] = useState(false)
   const [phase, setPhase] = useState('start') // start | question | recording | processing | done
@@ -85,9 +85,16 @@ export default function InterviewTab({
       {phase === 'done' && lastAnalysis && (
         <div className="done-area fade-in">
           <FeedbackPanel analysis={lastAnalysis} transcript={lastTranscript} />
-          <button className="btn-primary" onClick={handleGetQuestion} disabled={loadingQ} style={{ marginTop: 20 }}>
-            {loadingQ ? 'Loading…' : 'Next Question →'}
-          </button>
+          {questionCount < totalQuestions ? (
+            <button className="btn-primary" onClick={handleGetQuestion} disabled={loadingQ} style={{ marginTop: 20 }}>
+              {loadingQ ? 'Loading…' : 'Next Question →'}
+            </button>
+          ) : (
+            <div className="completion-card" style={{ marginTop: 20 }}>
+              <h3>Session Complete!</h3>
+              <p>You've answered all {totalQuestions} questions. Check the Report tab for your detailed performance summary.</p>
+            </div>
+          )}
         </div>
       )}
     </div>

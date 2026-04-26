@@ -29,6 +29,41 @@ export default function ReportTab({ analyses, transcripts }) {
 
   const { overall_score, strengths, improvements, summary, avg_pace_wpm, avg_sentiment, total_fillers, top_fillers } = report
 
+  const downloadReport = () => {
+    const text = `
+CAREERPILOT INTERVIEW REPORT
+----------------------------
+Overall Score: ${overall_score}/100
+Questions Answered: ${analyses.length}
+
+SUMMARY
+${summary}
+
+STRENGTHS
+${strengths?.map(s => `- ${s}`).join('\n') || 'None noted'}
+
+IMPROVEMENTS
+${improvements?.map(s => `- ${s}`).join('\n') || 'None noted'}
+
+METRICS
+- Average Pace: ${Math.round(avg_pace_wpm)} wpm
+- Sentiment: ${avg_sentiment >= 0.1 ? 'Positive' : avg_sentiment <= -0.1 ? 'Negative' : 'Neutral'}
+- Total Filler Words: ${total_fillers}
+- Top Fillers: ${top_fillers?.map(([w, c]) => `"${w}" (${c}x)`).join(', ') || 'None'}
+
+TRANSCRIPTS
+${transcripts.map((t, i) => `\nQuestion ${i + 1}:\n${t}`).join('\n')}
+    `.trim();
+
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Interview_Report_${new Date().toISOString().split('T')[0]}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="report-tab fade-in">
       <div className="report-hero">
@@ -36,9 +71,14 @@ export default function ReportTab({ analyses, transcripts }) {
           <span className="score-num">{overall_score}</span>
           <span className="score-denom">/100</span>
         </div>
-        <div>
-          <h2 className="report-heading">Session Complete</h2>
-          <p className="report-sub">{analyses.length} question{analyses.length !== 1 ? 's' : ''} answered</p>
+        <div className="report-hero-text">
+          <div>
+            <h2 className="report-heading">Session Complete</h2>
+            <p className="report-sub">{analyses.length} question{analyses.length !== 1 ? 's' : ''} answered</p>
+          </div>
+          <button className="download-btn" onClick={downloadReport}>
+            Download Report
+          </button>
         </div>
       </div>
 

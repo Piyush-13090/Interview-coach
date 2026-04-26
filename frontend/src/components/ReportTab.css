@@ -171,3 +171,31 @@
 }
 
 .filler-pill strong { color: var(--red); }
+
+.report-hero-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1;
+}
+
+.download-btn {
+  background: var(--yellow);
+  color: #000;
+  border: none;
+  padding: 10px 18px;
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.2s;
+}
+
+.download-btn:hover {
+  transform: translateY(-2px);
+  background: #f0f0f0;
+}

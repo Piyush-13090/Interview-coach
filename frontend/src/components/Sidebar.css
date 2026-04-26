@@ -71,3 +71,15 @@
   width: 100%;
 }
 .reset-btn:hover { border-color: var(--red); color: var(--red); }
+
+.question-input {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  width: 100%;
+}
+.question-input:focus { border-color: var(--yellow); outline: none; }
+.question-input:disabled { opacity: 0.5; cursor: not-allowed; }

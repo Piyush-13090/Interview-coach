@@ -13,6 +13,7 @@ export default function App() {
   const [transcripts, setTranscripts] = useState([])
   const [currentQuestion, setCurrentQuestion] = useState(null)
   const [questionCount, setQuestionCount] = useState(0)
+  const [totalQuestions, setTotalQuestions] = useState(5)
 
   function onAnswerComplete(transcript, analysis, starResult) {
     const updatedHistory = [
@@ -45,6 +46,8 @@ export default function App() {
         setJobDesc={setJobDesc}
         setResumeText={setResumeText}
         questionCount={questionCount}
+        totalQuestions={totalQuestions}
+        setTotalQuestions={setTotalQuestions}
         onReset={resetSession}
       />
       <div className="main-area">
@@ -73,6 +76,7 @@ export default function App() {
               onNewQuestion={onNewQuestion}
               onAnswerComplete={onAnswerComplete}
               questionCount={questionCount}
+              totalQuestions={totalQuestions}
             />
           ) : (
             <ReportTab analyses={analyses} transcripts={transcripts} />
