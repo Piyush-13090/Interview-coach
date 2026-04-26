@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const http = axios.create({ baseURL: 'http://localhost:8000' })
+const http = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000' })
 
 export async function getQuestion(jobDesc, history) {
   const { data } = await http.post('/api/question', { job_desc: jobDesc, history })

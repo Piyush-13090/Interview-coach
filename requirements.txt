@@ -10,3 +10,6 @@ plotly
 pypdf2
 groq
 python-dotenv
+fastapi
+uvicorn
+python-multipart
