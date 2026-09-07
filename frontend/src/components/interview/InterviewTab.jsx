@@ -1,114 +1,281 @@
 "use client";
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Loader2, ArrowRight, SkipForward, Flag, AlertCircle, CornerDownRight } from 'lucide-react'
 import QuestionCard from './QuestionCard.jsx'
 import RecordingControls from './RecordingControls.jsx'
 import FeedbackPanel from './FeedbackPanel.jsx'
-import { getQuestion, analyzeAnswer, checkStar } from '../../api.js'
+import VideoMonitor from './VideoMonitor.jsx'
+import { useSpeech } from '../../lib/useSpeech.js'
+import { createSession, submitAnswer, skipQuestion, finishSession, describeError } from '../../api.js'
 
-export default function InterviewTab({
-  jobDesc, resumeText, history, currentQuestion,
-  onNewQuestion, onAnswerComplete, questionCount, totalQuestions
-}) {
-  const [loadingQ, setLoadingQ] = useState(false)
-  const [phase, setPhase] = useState('start') // start | question | recording | processing | done
-  const [lastAnalysis, setLastAnalysis] = useState(null)
-  const [lastTranscript, setLastTranscript] = useState('')
+/**
+ * The interview loop.
+ *
+ * The server owns the interview state: we post an answer and are told what the
+ * interviewer does next — probe the same topic, or move to the next question.
+ */
+export default function InterviewTab({ settings, session, setSession, onFinished, onGoToReport }) {
+  const [phase, setPhase] = useState(session ? 'question' : 'setup') // setup|starting|question|grading|feedback|finished
   const [error, setError] = useState('')
+  const [lastResult, setLastResult] = useState(null)
+  const [analyzer, setAnalyzer] = useState(null)
+  const [recording, setRecording] = useState(false)
 
-  async function handleGetQuestion() {
-    if (!jobDesc.trim()) { setError('Please enter a job description in the sidebar first.'); return }
+  const { supported: ttsSupported, speaking, speak, cancel } = useSpeech(settings.enableTts)
+  const spokenRef = useRef('')
+  const feedbackRef = useRef(null)
+
+  const question = session?.question || null
+
+  // Read each new question aloud exactly once.
+  useEffect(() => {
+    if (!question || !settings.enableTts) return
+    if (spokenRef.current === question.question_id) return
+    spokenRef.current = question.question_id
+    speak(question.text)
+  }, [question, settings.enableTts, speak])
+
+  useEffect(() => () => cancel(), [cancel])
+
+  const start = useCallback(async () => {
+    if (!settings.jobDesc.trim() && !settings.resumeText.trim()) {
+      setError('Add a job description in the sidebar so the questions can be tailored to the role.')
+      return
+    }
     setError('')
-    setLoadingQ(true)
+    setPhase('starting')
     try {
-      const q = await getQuestion(jobDesc + (resumeText ? '\n\nResume:\n' + resumeText : ''), history)
-      onNewQuestion(q)
+      const data = await createSession({
+        job_desc: settings.jobDesc,
+        resume_text: settings.resumeText,
+        mode: settings.mode,
+        difficulty: settings.difficulty,
+        num_questions: settings.numQuestions,
+        enable_followups: settings.enableFollowups,
+      })
+      setSession({
+        id: data.session_id,
+        role: data.role,
+        question: data.question,
+        totalQuestions: data.total_questions,
+        blueprint: data.blueprint_preview,
+        resumeGaps: data.resume_gaps,
+        progress: { answered_topics: 0, total_topics: data.total_questions, followups: 0, answered_turns: 0 },
+        parentQuestion: '',
+      })
       setPhase('question')
-      setLastAnalysis(null)
-      setLastTranscript('')
-    } catch {
-      setError('Could not reach the backend. Make sure the FastAPI server is running on port 8000.')
-    } finally {
-      setLoadingQ(false)
+    } catch (err) {
+      setError(describeError(err))
+      setPhase('setup')
+    }
+  }, [settings, setSession])
+
+  async function handleSubmit(payload) {
+    cancel()
+    setPhase('grading')
+    setError('')
+    try {
+      const data = await submitAnswer(session.id, payload)
+      setLastResult({ evaluation: data.evaluation, delivery: data.delivery })
+      setSession(prev => ({
+        ...prev,
+        pendingNext: data.next,
+        progress: data.progress,
+        // Follow-ups thread under the question that prompted them.
+        parentQuestion: data.next?.is_followup
+          ? (prev.question?.is_followup ? prev.parentQuestion : prev.question?.text || '')
+          : '',
+      }))
+      setPhase(data.finished ? 'finished' : 'feedback')
+      if (data.finished) onFinished?.()
+      requestAnimationFrame(() => feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    } catch (err) {
+      setError(describeError(err))
+      setPhase('question')
     }
   }
 
-  async function handleTranscriptReady(transcript, durationSeconds) {
-    setPhase('processing')
-    setLastTranscript(transcript)
+  function continueToNext() {
+    setSession(prev => ({ ...prev, question: prev.pendingNext, pendingNext: null }))
+    setLastResult(null)
+    setPhase('question')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function handleSkip() {
+    cancel()
+    setError('')
     try {
-      const [analysis, star] = await Promise.all([
-        analyzeAnswer(transcript, durationSeconds),
-        checkStar(transcript)
-      ])
-      setLastAnalysis({ ...analysis, star })
-      onAnswerComplete(transcript, analysis, star)
-      setPhase('done')
-    } catch {
-      setError('Analysis failed. Check that the backend is running.')
-      setPhase('question')
+      const data = await skipQuestion(session.id)
+      setSession(prev => ({ ...prev, question: data.next, pendingNext: null, progress: data.progress, parentQuestion: '' }))
+      setLastResult(null)
+      setPhase(data.finished ? 'finished' : 'question')
+      if (data.finished) onFinished?.()
+    } catch (err) {
+      setError(describeError(err))
     }
+  }
+
+  async function handleFinishEarly() {
+    cancel()
+    setPhase('grading')
+    try {
+      await finishSession(session.id)
+      setPhase('finished')
+      onFinished?.()
+    } catch (err) {
+      setError(describeError(err))
+      setPhase('feedback')
+    }
+  }
+
+  // --- Views ---------------------------------------------------------------
+  if (phase === 'setup' || phase === 'starting') {
+    return (
+      <div className="mx-auto max-w-2xl py-12 md:py-20">
+        <p className="eyebrow mb-7">Ready when you are</p>
+        <h1 className="font-display text-[2.75rem] leading-[1.1] tracking-[-0.015em] text-ink md:text-[3.5rem]">
+          Let&rsquo;s begin.
+        </h1>
+        <p className="mt-7 max-w-xl text-[17px] leading-relaxed text-ink-2">
+          Paste the job description in the sidebar. CareerPilot reads the role, plans a
+          question set around what it actually requires, and follows up when an answer
+          is thin.
+        </p>
+
+        {error && <div className="mt-8"><ErrorBanner message={error} /></div>}
+
+        <div className="mt-10">
+          <button onClick={start} disabled={phase === 'starting'} className="btn btn-primary btn-lg">
+            {phase === 'starting'
+              ? <><Loader2 className="h-4 w-4 animate-spin" /> Planning your interview…</>
+              : <>Start interview <ArrowRight className="h-4 w-4" /></>}
+          </button>
+          {phase === 'starting' && (
+            <p className="mt-4 text-sm text-ink-3">
+              Reading the role, mining your resume, building the question plan.
+            </p>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (phase === 'finished') {
+    return (
+      <div className="mx-auto max-w-2xl py-12 md:py-20">
+        <p className="eyebrow mb-7">Session complete</p>
+        <h2 className="font-display text-[2.75rem] leading-[1.1] tracking-[-0.015em] text-ink">
+          That&rsquo;s the interview.
+        </h2>
+        <p className="mt-6 text-[17px] leading-relaxed text-ink-2">
+          You answered {session.progress?.answered_turns || 0} question
+          {session.progress?.answered_turns !== 1 ? 's' : ''}
+          {session.progress?.followups > 0 &&
+            `, including ${session.progress.followups} follow-up${session.progress.followups !== 1 ? 's' : ''}`}.
+        </p>
+        <button onClick={onGoToReport} className="btn btn-primary btn-lg mt-10">
+          Read your debrief <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    )
   }
 
   return (
-    <div className="max-w-4xl mx-auto w-full flex flex-col items-center">
-      {error && <div className="w-full bg-red-50 text-red-600 p-4 rounded-xl mb-6 text-sm font-medium border border-red-100">{error}</div>}
+    <div className="mx-auto w-full max-w-5xl">
+      {error && <div className="mb-8 max-w-2xl"><ErrorBanner message={error} /></div>}
 
-      {phase === 'start' && (
-        <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in duration-500">
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 tracking-tight mb-4">Ready when you are.</h1>
-          <p className="text-lg text-gray-500 mb-10 max-w-lg">Make sure your job description is in the sidebar, then get your first question to start the simulation.</p>
-          <button 
-            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
-            onClick={handleGetQuestion} 
-            disabled={loadingQ}
-          >
-            {loadingQ ? 'Loading…' : 'Get First Question'}
-          </button>
-        </div>
-      )}
+      <div className="flex flex-col-reverse gap-10 lg:flex-row lg:gap-14">
+        <div className="min-w-0 flex-1">
+          <QuestionCard
+            question={question}
+            parentQuestion={session.parentQuestion}
+            speaking={speaking}
+            ttsSupported={ttsSupported && settings.enableTts}
+            onReplay={() => (speaking ? cancel() : speak(question?.text))}
+          />
 
-      {phase !== 'start' && currentQuestion && (
-        <QuestionCard
-          question={currentQuestion.question}
-          tips={currentQuestion.tips}
-          number={questionCount + 1}
-        />
-      )}
+          <div className="mt-10">
+            {phase === 'question' && (
+              <RecordingControls
+                analyzer={analyzer}
+                onSubmit={handleSubmit}
+                onRecordingChange={setRecording}
+              />
+            )}
 
-      {phase === 'question' && (
-        <div className="w-full mt-8">
-          <RecordingControls onTranscriptReady={handleTranscriptReady} />
-        </div>
-      )}
+            {phase === 'grading' && (
+              <div className="flex flex-col gap-2 py-6">
+                <span className="flex items-center gap-2.5 text-sm text-ink">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Assessing your answer against the rubric…
+                </span>
+                <span className="pl-[26px] text-[13px] text-ink-3">
+                  The interviewer is deciding whether to dig deeper.
+                </span>
+              </div>
+            )}
 
-      {phase === 'processing' && (
-        <div className="flex flex-col items-center justify-center py-16 animate-in fade-in duration-500">
-          <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4" />
-          <span className="text-gray-500 font-medium">Analysing your answer…</span>
-        </div>
-      )}
+            {phase === 'feedback' && lastResult && (
+              <div ref={feedbackRef}>
+                <FeedbackPanel evaluation={lastResult.evaluation} delivery={lastResult.delivery} />
 
-      {phase === 'done' && lastAnalysis && (
-        <div className="w-full mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <FeedbackPanel analysis={lastAnalysis} transcript={lastTranscript} />
-          <div className="flex justify-center mt-10">
-            {questionCount < totalQuestions ? (
-              <button 
-                className="bg-gray-900 hover:bg-gray-800 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all shadow-md hover:shadow-lg disabled:opacity-70"
-                onClick={handleGetQuestion} 
-                disabled={loadingQ}
-              >
-                {loadingQ ? 'Loading…' : 'Next Question →'}
-              </button>
-            ) : (
-              <div className="bg-green-50 border border-green-200 p-8 rounded-2xl text-center w-full max-w-lg">
-                <h3 className="text-2xl font-bold text-green-800 mb-2">Session Complete!</h3>
-                <p className="text-green-700">You've answered all {totalQuestions} questions. Check the Report tab for your detailed performance summary.</p>
+                <div className="mt-8 flex flex-wrap items-center gap-4">
+                  <button onClick={continueToNext} className="btn btn-primary btn-lg">
+                    {session.pendingNext?.is_followup ? 'Answer the follow-up' : 'Next question'}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {session.pendingNext?.is_followup && (
+                    <span className="flex items-center gap-1.5 text-[13px] text-clay">
+                      <CornerDownRight className="h-3.5 w-3.5" />
+                      The interviewer wants to dig into that answer.
+                    </span>
+                  )}
+                </div>
               </div>
             )}
           </div>
+
+          {(phase === 'question' || phase === 'feedback') && (
+            <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-line pt-5">
+              {phase === 'question' && (
+                <button
+                  onClick={handleSkip}
+                  className="flex items-center gap-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink"
+                >
+                  <SkipForward className="h-3.5 w-3.5" /> Skip this question
+                </button>
+              )}
+              <button
+                onClick={handleFinishEarly}
+                className="flex items-center gap-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink"
+              >
+                <Flag className="h-3.5 w-3.5" /> End interview &amp; see report
+              </button>
+            </div>
+          )}
         </div>
-      )}
+
+        {settings.enableVideo && (
+          <div className="shrink-0 lg:sticky lg:top-6 lg:self-start">
+            <VideoMonitor
+              enabled={settings.enableVideo}
+              recording={recording}
+              onReady={setAnalyzer}
+              onError={() => {}}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ErrorBanner({ message }) {
+  return (
+    <div className="flex w-full items-start gap-2.5 rounded-md border border-rust/20 bg-rust-soft px-4 py-3 text-left text-sm leading-relaxed text-rust">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      {message}
     </div>
   )
 }

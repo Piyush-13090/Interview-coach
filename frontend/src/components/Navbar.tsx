@@ -1,34 +1,26 @@
 import Link from "next/link";
-import { UserCircle } from "lucide-react";
 
 export default function Navbar() {
   return (
-    <nav className="fixed w-full bg-white/80 backdrop-blur-md z-50 border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <div className="flex-shrink-0 flex items-center">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">
-                A
-              </div>
-              <span className="font-bold text-xl text-gray-900 tracking-tight">AI Coach</span>
-            </Link>
-          </div>
-          
-          <div className="hidden md:flex items-center space-x-8">
-            <Link href="#" className="text-gray-600 hover:text-blue-600 transition-colors font-medium">Home</Link>
-            <Link href="#" className="text-gray-600 hover:text-blue-600 transition-colors font-medium">Features</Link>
-            <Link href="#" className="text-gray-600 hover:text-blue-600 transition-colors font-medium">About</Link>
+    <nav className="fixed inset-x-0 top-0 z-50 bg-paper/85 backdrop-blur-md border-b border-line">
+      <div className="mx-auto max-w-6xl px-6 lg:px-10">
+        <div className="flex h-16 items-center justify-between gap-8">
+          <Link href="/" className="flex items-baseline gap-2.5 group">
+            <span className="font-display text-2xl leading-none text-ink">CareerPilot</span>
+            <span className="hidden sm:inline text-[11px] text-ink-3 tracking-wide">
+              Interview practice
+            </span>
+          </Link>
+
+          <div className="hidden md:flex items-center gap-8 text-sm text-ink-2">
+            <a href="#how" className="hover:text-ink transition-colors">How it works</a>
+            <a href="#capabilities" className="hover:text-ink transition-colors">Capabilities</a>
+            <a href="#privacy" className="hover:text-ink transition-colors">Privacy</a>
           </div>
 
-          <div className="flex items-center space-x-4">
-            <button className="text-gray-600 hover:text-blue-600 transition-colors">
-              <UserCircle className="w-6 h-6" />
-            </button>
-            <Link href="/interview" className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-full font-medium transition-colors shadow-sm hover:shadow-md">
-              Get Started
-            </Link>
-          </div>
+          <Link href="/interview" className="btn btn-primary">
+            Start an interview
+          </Link>
         </div>
       </div>
     </nav>

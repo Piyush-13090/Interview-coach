@@ -2,20 +2,251 @@
 @source "../components";
 @source "../app";
 
+/*
+  Design system — "editorial".
+
+  The look is a printed dossier rather than a SaaS dashboard: a warm paper
+  ground, near-black ink, hairline rules instead of drop shadows, a serif
+  display face for the few headline moments, and colour reserved almost
+  entirely for meaning (scores, recording state) rather than decoration.
+*/
 @theme {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+
+  /* Ground and surfaces */
+  --color-paper: #faf8f5;
+  --color-paper-2: #f3f0ea;
+  --color-surface: #ffffff;
+
+  /* Ink — the only text colours in the system */
+  --color-ink: #171614;
+  --color-ink-2: #57544d;
+  --color-ink-3: #8b877f;
+  --color-ink-4: #b3aea4;
+
+  /* Rules */
+  --color-line: #e6e1d8;
+  --color-line-2: #d3cdc1;
+
+  /* Accent — used for the live/recording state and active markers only */
+  --color-clay: #b0533a;
+  --color-clay-2: #8f3f2b;
+  --color-clay-soft: #fbf0eb;
+
+  /* Semantic, deliberately desaturated so scores read as ink, not neon */
+  --color-moss: #4a6b4f;
+  --color-moss-soft: #eff3ee;
+  --color-ochre: #94682a;
+  --color-ochre-soft: #f8f2e6;
+  --color-rust: #9c4038;
+  --color-rust-soft: #f9ecea;
+
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 11px;
+  --radius-xl: 15px;
 }
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv05" 1, "ss01" 1;
+  }
+
+  /* Numbers should never wobble as they change. */
+  .tabular,
+  [class*="tabular-nums"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: #e8ded2;
+    color: var(--color-ink);
+  }
+
+  /* One focus treatment everywhere, rather than per-component rings. */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+  }
+
+  textarea {
+    field-sizing: content;
+  }
+
+  /* Firefox keeps a stubborn inner outline on number inputs. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
+    margin: 0;
+  }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer components {
+  /* The small capitalised labels that structure the interface. */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+
+  /* Inputs share one treatment so the forms read as a set. */
+  .field {
+    width: 100%;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: 0.6rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-ink);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .field::placeholder {
+    color: var(--color-ink-4);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-line-2);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px rgb(23 22 20 / 0.06);
+  }
+  .field:disabled {
+    background: var(--color-paper-2);
+    color: var(--color-ink-3);
+    cursor: not-allowed;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 550;
+    line-height: 1;
+    padding: 0.7rem 1.1rem;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #2e2c28;
+  }
+
+  .btn-secondary {
+    background: var(--color-surface);
+    border-color: var(--color-line-2);
+    color: var(--color-ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--color-paper-2);
+    border-color: var(--color-ink-4);
+  }
+
+  .btn-record {
+    background: var(--color-clay);
+    color: #fff;
+  }
+  .btn-record:hover:not(:disabled) {
+    background: var(--color-clay-2);
+  }
+
+  .btn-quiet {
+    background: transparent;
+    color: var(--color-ink-3);
+    padding: 0.5rem 0.6rem;
+  }
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--color-ink);
+    background: var(--color-paper-2);
+  }
+
+  .btn-lg {
+    font-size: 0.95rem;
+    padding: 0.85rem 1.4rem;
+  }
+
+  /* Cards are defined by their rule, not by a shadow. */
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+  }
+}
+
+@layer utilities {
+  .rule {
+    border-color: var(--color-line);
+  }
+  /* Hairlines that stay 1 device pixel on retina. */
+  @media (min-resolution: 2dppx) {
+    .rule {
+      border-width: 0.5px;
+    }
+  }
+}
+
+/* The report tab prints; strip the app chrome and let cards break cleanly. */
+@media print {
+  .app-shell {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  aside,
+  .top-bar,
+  .print\:hidden {
+    display: none !important;
+  }
+  .main-area,
+  .tab-content {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  @page {
+    margin: 14mm;
+  }
 }

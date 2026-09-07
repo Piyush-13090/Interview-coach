@@ -1,179 +1,170 @@
-import os
-import re
+"""Thin, defensive wrapper around the Groq chat API.
+
+Everything upstream asks for JSON and gets a dict back. Failures never raise
+into request handlers -- they return a fallback so an interview can continue.
+"""
 import json
+import logging
+import re
+import time
+from typing import Any, Dict, List, Optional
+
 from groq import Groq
-from dotenv import load_dotenv
 
-load_dotenv()
+from . import config
 
-client = Groq(api_key=os.getenv("CAREERPILOT_GROQ_KEY"))
-MODEL = "llama-3.3-70b-versatile"
+log = logging.getLogger("careerpilot.llm")
 
-SYSTEM_PROMPT = """You are a senior technical recruiter conducting a professional job interview.
-
-Your rules:
-- Ask ONE question at a time
-- Base questions on the job description provided
-- Vary between behavioral, situational, and technical questions
-- Build on the candidate's previous answers
-- Keep questions concise and clear
-- Do not give feedback or commentary, just ask the next question
-- Start with a warm introduction on the first message only"""
+_client: Optional[Groq] = None
 
 
-def generate_question(job_desc: str, history: list) -> dict:
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Job Description:\n{job_desc}"},
-    ]
-    messages.extend(history)
+class LLMUnavailable(RuntimeError):
+    """Raised when no API key is configured and a call is attempted."""
 
+
+def get_client() -> Groq:
+    global _client
+    if _client is None:
+        if not is_configured():
+            raise LLMUnavailable(
+                "CAREERPILOT_GROQ_KEY is not set to a real key. "
+                "Copy .env.example to .env and add your key from https://console.groq.com/keys"
+            )
+        _client = Groq(api_key=config.GROQ_API_KEY.strip())
+    return _client
+
+
+# The value shipped in .env.example -- present but useless.
+PLACEHOLDER_KEYS = {"", "your_groq_api_key_here", "your_secured_api_key", "changeme"}
+
+
+def is_configured() -> bool:
+    """True only for a key that could plausibly work.
+
+    A non-empty check is not enough: copying .env.example leaves the placeholder
+    in place, which would otherwise pass the guard and fail later as a 401.
+    """
+    key = (config.GROQ_API_KEY or "").strip()
+    return key.lower() not in PLACEHOLDER_KEYS and len(key) >= 20
+
+
+def _extract_json(raw: str) -> Dict[str, Any]:
+    """Parse a JSON object out of a model response, tolerating stray prose."""
+    raw = raw.strip()
     try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=messages,
-            max_tokens=300,
-            temperature=0.7,
-        )
-        content = response.choices[0].message.content
-        return {
-            "question": content,
-            "tips": "Consider using the STAR method for behavioral questions if applicable."
-        }
-    except Exception as e:
-        print(f"Error in generate_question: {e}")
-        return {
-            "error": str(e),
-            "question": "Could you please elaborate more on your background and experience?",
-            "tips": ""
-        }
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        pass
+    # Strip markdown fences if the model added them despite json mode.
+    fenced = re.search(r"```(?:json)?\s*(.+?)\s*```", raw, re.S)
+    if fenced:
+        try:
+            return json.loads(fenced.group(1))
+        except json.JSONDecodeError:
+            pass
+    # Last resort: the outermost {...} span.
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(raw[start : end + 1])
+        except json.JSONDecodeError:
+            pass
+    raise ValueError(f"Could not parse JSON from model output: {raw[:200]}")
 
 
-def check_star_method(transcript: str) -> dict:
-    prompt = f"""Analyze this interview answer and evaluate it based on the STAR method (Situation, Task, Action, Result).
-    
-Answer: {transcript}
+def complete_json(
+    prompt: str,
+    system: str = "You are a precise assistant. You reply with valid JSON only.",
+    model: Optional[str] = None,
+    temperature: float = 0.3,
+    max_tokens: int = 1200,
+    retries: int = 2,
+    fallback: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Ask for a JSON object. Returns `fallback` (or {}) if every attempt fails."""
+    model = model or config.MAIN_MODEL
+    last_error: Optional[Exception] = None
+    # Some models intermittently reject their own output in strict JSON mode
+    # ("json_validate_failed"). When that happens we drop the constraint and
+    # lean on _extract_json instead of losing the call entirely.
+    use_json_mode = True
 
-Evaluation Criteria (VERY LENIENT):
-- Be extremely supportive and generous with the score.
-- If the candidate provides a clear, relevant, and helpful answer, give a score between 8 and 10.
-- For average answers that cover the basics, give a score between 6 and 8.
-- Reward any effort to explain the context or steps taken.
-- Do not penalize strictly for missing individual STAR components if the overall answer is good.
-- Only give a score below 5 if the answer is completely off-topic, extremely brief (e.g., just "I don't know"), or nonsensical.
+    for attempt in range(retries + 1):
+        try:
+            kwargs: Dict[str, Any] = {}
+            if use_json_mode:
+                kwargs["response_format"] = {"type": "json_object"}
+            response = get_client().chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=max_tokens,
+                temperature=temperature,
+                **kwargs,
+            )
+            return _extract_json(response.choices[0].message.content or "")
+        except LLMUnavailable as exc:
+            # No key configured. Degrade to the fallback rather than 500-ing a
+            # request; callers that truly need the model check is_configured().
+            log.error("complete_json: %s", exc)
+            return dict(fallback or {})
+        except Exception as exc:  # noqa: BLE001 - the whole point is not to leak
+            last_error = exc
+            if use_json_mode and "json_validate_failed" in str(exc):
+                use_json_mode = False
+                log.warning("Model rejected strict JSON mode; retrying without it.")
+                continue  # immediate retry, this one is not worth backing off for
+            log.warning("complete_json attempt %d/%d failed: %s", attempt + 1, retries + 1, exc)
+            if attempt < retries:
+                time.sleep(0.6 * (attempt + 1))
 
-Respond in this exact format:
-Situation: yes/no/partial
-Task: yes/no/partial
-Action: yes/no/partial
-Result: yes/no/partial
-Score: <integer out of 10>
-Feedback: one sentence tip to improve"""
+    log.error("complete_json exhausted retries: %s", last_error)
+    return dict(fallback or {})
 
+
+def complete_text(
+    prompt: str,
+    system: str = "You are a helpful assistant.",
+    model: Optional[str] = None,
+    temperature: float = 0.6,
+    max_tokens: int = 400,
+    fallback: str = "",
+) -> str:
+    model = model or config.MAIN_MODEL
     try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=200,
-            temperature=0.5,
+        response = get_client().chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=max_tokens,
+            temperature=temperature,
         )
-        
-        raw = response.choices[0].message.content
-        star_flags = {"situation": False, "task": False, "action": False, "result": False}
-        feedback = ""
-        score = 0
-        
-        for line in raw.splitlines():
-            line_lower = line.lower()
-            if line_lower.startswith("situation:"):
-                star_flags["situation"] = "yes" in line_lower or "partial" in line_lower
-            elif line_lower.startswith("task:"):
-                star_flags["task"] = "yes" in line_lower or "partial" in line_lower
-            elif line_lower.startswith("action:"):
-                star_flags["action"] = "yes" in line_lower or "partial" in line_lower
-            elif line_lower.startswith("result:"):
-                star_flags["result"] = "yes" in line_lower or "partial" in line_lower
-            elif line_lower.startswith("score:"):
-                try:
-                    score_str = line.split(":", 1)[1].strip()
-                    # extract the first integer found in the score string
-                    match = re.search(r'\d+', score_str)
-                    if match:
-                        score = int(match.group())
-                except:
-                    # fallback to component counting if direct score parsing fails
-                    score_components = sum(1 for v in star_flags.values() if v)
-                    score = int((score_components / 4.0) * 10)
-            elif line_lower.startswith("feedback:"):
-                parts = line.split(":", 1)
-                if len(parts) > 1:
-                    feedback = parts[1].strip()
-
-        # Final bounds check
-        score = max(0, min(10, score))
-
-        return {
-            "score": score,
-            "feedback": feedback if feedback else "Keep practicing the STAR format.",
-            "star_breakdown": star_flags
-        }
-    except Exception as e:
-        print(f"Error in check_star_method: {e}")
-        return {
-            "error": str(e),
-            "score": 0,
-            "feedback": "Failed to analyze answer.",
-            "star_breakdown": {"situation": False, "task": False, "action": False, "result": False}
-        }
+        return (response.choices[0].message.content or "").strip()
+    except LLMUnavailable as exc:
+        log.error("complete_text: %s", exc)
+        return fallback
+    except Exception as exc:  # noqa: BLE001
+        log.error("complete_text failed: %s", exc)
+        return fallback
 
 
-def get_overall_feedback(analyses: list, transcripts: list) -> dict:
-    if not transcripts:
-        return {
-            "overall_score": 0,
-            "strengths": [],
-            "improvements": ["No transcripts provided."],
-            "summary": "No interview data available to evaluate."
-        }
-
-    context = ""
-    for i, (t, a) in enumerate(zip(transcripts, analyses)):
-        context += f"\nAnswer {i+1}: {t}\nAnalysis {i+1}: {json.dumps(a)}\n"
-
-    prompt = f"""You are an expert interview coach evaluating a complete interview session.
-Review the candidate's answers and their individual STAR method evaluations:
-{context}
-
-Evaluation Policy (VERY GENEROUS):
-- Be extremely supportive and positive.
-- For good performances, provide an overall score between 85 and 95.
-- For average performances, provide an overall score between 70 and 85.
-- Focus heavily on strengths and potential.
-- Only provide a low score if the session was almost entirely empty or non-responsive.
-
-Respond ONLY with a valid JSON object matching this exact schema:
-{{
-  "overall_score": <int between 0 and 100>,
-  "strengths": ["list", "of", "strong", "points"],
-  "improvements": ["list", "of", "areas", "to", "improve"],
-  "summary": "a short summary paragraph"
-}}"""
-
-    try:
-        response = client.chat.completions.create(
-            model=MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=600,
-            temperature=0.4,
-            response_format={"type": "json_object"}
-        )
-        return json.loads(response.choices[0].message.content)
-    except Exception as e:
-        print(f"Error in get_overall_feedback: {e}")
-        return {
-            "error": str(e),
-            "overall_score": 0,
-            "strengths": [],
-            "improvements": ["Error evaluating interview performance."],
-            "summary": "An API error occurred during the overall evaluation."
-        }
+def as_list(value: Any, limit: int = 12) -> List[str]:
+    """Coerce whatever the model returned into a clean list of strings."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: List[str] = []
+    for item in value:
+        if isinstance(item, dict):
+            item = item.get("text") or item.get("name") or item.get("criterion") or ""
+        text = str(item).strip()
+        if text:
+            out.append(text)
+    return out[:limit]

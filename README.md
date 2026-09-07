@@ -1,195 +1,289 @@
 <div align="center">
 
-# 🎯 CareerPilot - AI Interview Coach
+# 🎯 CareerPilot — AI Interview Coach
 
-[![React](https://img.shields.io/badge/React-18.x-blue.svg?style=for-the-badge&logo=react)](https://reactjs.org/)
-[![Vite](https://img.shields.io/badge/Vite-8.x-purple.svg?style=for-the-badge&logo=vite)](https://vitejs.dev/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
-[![Python](https://img.shields.io/badge/Python-3.9+-yellow.svg?style=for-the-badge&logo=python)](https://www.python.org/)
-[![Faster-Whisper](https://img.shields.io/badge/Speech2Text-Faster_Whisper-orange.svg?style=for-the-badge)](https://github.com/SYSTRAN/faster-whisper)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black.svg?style=for-the-badge&logo=nextdotjs)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-blue.svg?style=for-the-badge&logo=react)](https://react.dev)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-green.svg?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
+[![Python](https://img.shields.io/badge/Python-3.10+-yellow.svg?style=for-the-badge&logo=python)](https://www.python.org/)
 [![Groq](https://img.shields.io/badge/LLM-Groq-black.svg?style=for-the-badge)](https://groq.com)
+[![Tests](https://img.shields.io/badge/tests-54_passing-brightgreen.svg?style=for-the-badge)](tests/)
 
-**An intelligent, fully automated interview preparation platform designed to dynamically evaluate and improve your behavioral and technical interview skills.**
+**A practice interview that plans its questions from the real job description,
+cross-questions you when an answer is thin, and scores you against an explicit rubric.**
 
 </div>
 
 ---
 
-## 📖 Overview
+## What makes this different
 
-The **AI Interview Coach** is a modern, high-performance web application designed to simulate real-life interview experiences. By analyzing both your resume and the target job description, it generates highly targeted, dynamic questions. As you answer out loud, the platform records your voice, transcribes it instantly, and performs deep text-based Natural Language Processing (NLP) alongside Large Language Model (LLM) evaluations. 
+Most interview-practice tools ask a canned question, accept whatever you say, and hand back a
+flattering number. CareerPilot is built around three ideas:
 
-The application doesn't just tell you *what* you said wrong—it analyzes *how* you said it. From speech pacing and filler-word tracking to evaluating whether your response aligns with the gold-standard **STAR Method** (Situation, Task, Action, Result), this platform provides unparalleled multi-dimensional feedback.
+**1. Questions are planned, not improvised.** The job description is parsed into a structured
+role spec — title, seniority, ranked skills, responsibilities. Your resume is mined for specific,
+checkable claims. A question *blueprint* is then built to cover the highest-value skills
+deliberately, escalating in difficulty, with at least one question that challenges a claim you made.
 
----
+**2. The interviewer follows up.** Each question carries a rubric: the criteria a complete answer
+must contain. After you answer, the system checks which criteria you actually met — and if the
+answer was vague, it digs in rather than moving on.
 
-## ✨ Comprehensive Features List
+```
+ASK(topic) → EVALUATE(answer) → ┌ PROBE      vague or incomplete → dig into what is missing
+                                ├ CHALLENGE  confident but questionable → push back on it
+                                └ ADVANCE    topic covered → next planned question
+```
 
-### 🎙️ Advanced Speech Processing
-- **Real-time Audio Capture:** Direct browser-based audio streaming capabilities capable of robustly saving user audio.
-- **Lightning-fast Transcription:** Uses `faster-whisper` on the backend to achieve incredibly low-latency and highly accurate audio-to-text transcriptions natively.
+Follow-ups are typed — *quantify*, *ownership*, *tradeoff*, *failure*, *depth*, *contradiction*,
+*specificity* — and capped at two per topic so you can never get stuck in a loop.
 
-### 🧠 Intelligent Generation & Evaluation
-- **Context-Aware Interviewing:** Provide a Job Description and a Resume (parsed locally via PDF.js). The LLM uses this context combined with your session conversation history to ensure every subsequent question logically follows your last answer.
-- **STAR Method Validation:** Behavioral questions are automatically cross-checked against the STAR framework. The AI maps out the situation, task, action, and result from your response, highlighting missing components to help you structure better answers.
-
-### 📊 Metric-Driven Insights (NLP)
-- **Speaking Pace:** Calculates your Words-Per-Minute (WPM) to evaluate if you are speaking too quickly (nervousness) or too slowly.
-- **Filler Word Detection:** Tracks the usage of common filler words like *umm*, *uh*, *like*, and *you know*, providing actionable metrics to clean up your speech track.
-- **Sentiment & Vocabulary Analysis:** Benchmarks your response using `nltk` and `TextBlob` to give real-time scoring on confidence and complexity.
-
-### 🖥️ User Experience
-- **Sleek React Interface:** Built with Vite and React 18, featuring dynamic tabs for separating the active interview flow from session reports.
-- **Session Reports:** Aggregated dashboard at the end of the session summarizing all NLP metrics and global LLM feedback across all answered questions.
-- **Interactive Feedback Panels:** View localized feedback directly attached to the specific question card as soon as your audio is done processing.
-
----
-
-## 🛠️ Technology Stack
-
-### Frontend Architecture
-- **Framework:** React 18
-- **Build & Serve:** Vite
-- **HTTP Client:** Axios for interacting with the FastAPI backend
-- **PDF Processing:** `pdfjs-dist` to parse Resumes and CVs entirely on the client side for privacy
-- **CSS Management:** Modular Vanilla CSS tailored for an intuitive, responsive dashboard.
-
-### Backend Architecture
-- **API Framework:** FastAPI (Python) for asynchronous, high-throughput endpoints.
-- **LLM Engine:** Groq API (integrated via Groq Python SDK) to handle minimal latency generative AI responses.
-- **Transcription Engine:** `faster-whisper` processing local binary audio files.
-- **Data Engineering:** `numpy`, `scipy` for audio chunking and metric extraction.
-- **Text Processing:** `textblob` and `nltk` combined with standard text processing to compute actionable interview metrics.
+**3. Scores are computed, not requested.** The model judges *whether each rubric criterion was
+met*. Every number is then calculated in Python from that coverage, so the same answer always
+gets the same score and you can see exactly which criteria produced it.
 
 ---
 
-## ⚙️ Setup & Installation
+## Features
+
+### 🧠 Question quality
+- **Role parsing** — JD → title, seniority, ranked skills, domain, responsibilities.
+- **Resume mining** — extracts specific claims and flags the unquantified ones as worth pressing.
+- **Question blueprint** — deliberate skill coverage, escalating difficulty, no duplicate topics.
+- **Six interview modes** — recruiter screen, behavioural, technical deep-dive, system design,
+  full loop, and a stress interview that challenges every claim.
+- **Adaptive difficulty** — sustained strong answers make the next question harder; struggling
+  eases it back.
+- **Explicit rubrics** — every question ships with 3–5 observable criteria.
+
+### 🔁 Cross-questioning
+- Probes only what the answer actually missed, quoting your own words back at you.
+- Guard rails: depth cap, duplicate-follow-up rejection, non-answers are never probed.
+- Red flags (claiming team work as your own, contradictions, evasion) force a challenge even when
+  the rubric is satisfied.
+- Follow-ups render threaded under their parent question, so it is obvious you are still on
+  the same topic.
+
+### 🎥 Video monitoring
+- Eye contact, head stability, expression and presence via MediaPipe Face Landmarker.
+- **Runs entirely in your browser.** Only aggregate numbers reach the server — no frames, no
+  video, no landmarks are ever uploaded.
+- Live on-screen indicators while you answer; flags for looking away, leaving frame, or a second
+  face appearing.
+- Fully optional — denied camera permission degrades to audio-only without breaking anything.
+
+### 🎙️ Speech & delivery
+- **Spoken questions** via browser speech synthesis — hear the question, don't read it.
+- Whisper transcription with **word-level timestamps**, so pace is measured from real speaking
+  time rather than wall clock (thinking silence used to be counted as speech).
+- Pace, filler-word rate, pause structure, hesitation ratio, vocabulary richness.
+- **Play back your own answer** before submitting — the fastest self-review loop there is.
+- Type-instead-of-speak fallback for when a mic is not available.
+
+### 📊 Feedback & reporting
+- Per-answer: rubric checklist (met/missed with evidence), content/structure/delivery sub-scores,
+  coaching, and a **model answer** showing how a strong candidate would have responded.
+- Session debrief: hire recommendation, skill ratings, delivery metrics, question-by-question
+  breakdown, and concrete next steps.
+- Export as PDF (print) or plain text.
+- **History and trend** — every session is stored, so you can see whether you are actually improving.
+
+### 🔒 Engineering
+- Server-side session state in SQLite — refresh the tab (or restart the server) and the interview
+  survives.
+- Rate limiting, upload size caps, restricted CORS, transcription off the event loop.
+- 54 tests covering the state machine, scoring maths and the HTTP layer, all running offline
+  against a stubbed model.
+
+---
+
+## Setup
 
 ### Prerequisites
-- NodeJS (v16+)
-- Python (v3.9+)
+- Python 3.10+
+- Node 18+
+- A [Groq API key](https://console.groq.com/keys) (free tier is plenty)
 
-### 1. Repository Setup
+### 1. Backend
+
 ```bash
-git clone https://github.com/sharmapiyush/CareerPilot.git
-cd AI_Coach
-```
-
-### 2. Backend Environment Verification
-Create a secure Python environment and download the necessary dependencies. You may be required to install system-level audio dependencies depending on your OS.
-```bash
-python -m venv venv
-
-# Activate Virtual Environment (Windows)
-.\venv\Scripts\activate
-# Activate Virtual Environment (Mac/Linux)
-source venv/bin/activate
-
+python3 -m venv venv
+source venv/bin/activate          # Windows: .\venv\Scripts\activate
 pip install -r requirements.txt
+
+cp .env.example .env              # then add your CAREERPILOT_GROQ_KEY
 ```
 
-### 3. Environment Variables
-You will need a Groq API Key to power the LLM functionalities. Create a `.env` file at the root of the backend configuration.
-```bash
-cp .env.example .env
-```
-Inside `.env`, define your secret keys:
-```env
-CAREERPILOT_GROQ_KEY=your_secured_api_key
-```
+### 2. Frontend
 
-### 4. Frontend Bootstrap
-Install the Node modules specifically within the frontend directory.
 ```bash
 cd frontend
 npm install
 ```
 
-### 5. Running the Complete Stack
-The system is bound together using `concurrently`. From the `frontend` directory, run the development script to execute both the Vite server and the Uvicorn/FastAPI server sequentially.
+### 3. Run both
+
 ```bash
+# from frontend/
 npm run dev
 ```
 
-- **Frontend:** http://localhost:5173
-- **Backend Swagger UI:** http://localhost:8000/docs
+| | |
+|---|---|
+| App | http://localhost:3000/interview |
+| Landing page | http://localhost:3000 |
+| API docs | http://localhost:8000/docs |
+
+To run them separately: `npm run dev:web` and `npm run dev:api`.
+
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite stubs the language model, so it runs offline, deterministically, and costs nothing.
 
 ---
 
-## 🏗️ System Architecture
-
-The AI Interview Coach features a decoupled client-server architecture. The frontend handles state orchestration and recording logic entirely locally, securely passing chunks of data down to a stateless HTTP backend pipeline.
-
-### High-Level Workflow Diagram
+## Architecture
 
 ```mermaid
 sequenceDiagram
-    participant User
-    participant React UI (Vite)
-    participant FastAPI (Backend)
-    participant Local NLP (Python)
-    participant Groq LLM (Cloud)
-    
-    User->>React UI (Vite): Inputs Job Description + Resume
-    React UI (Vite)->>FastAPI (Backend): POST /api/generate-question (History + JD)
-    FastAPI (Backend)->>Groq LLM (Cloud): Infer Next Best Question
-    Groq LLM (Cloud)-->>FastAPI (Backend): Return Question Text
-    FastAPI (Backend)-->>React UI (Vite): Display Question to User
-    
-    User->>React UI (Vite): Speaks Answer (WebM/Wav)
-    React UI (Vite)->>FastAPI (Backend): POST /api/transcribe (Audio Blob)
-    FastAPI (Backend)->>Local NLP (Python): Execute Faster-Whisper
-    Local NLP (Python)-->>FastAPI (Backend): Return Raw Transcript
-    FastAPI (Backend)-->>React UI (Vite): Broadcast Transcript
-    
-    par Parallel Analytics
-        React UI (Vite)->>FastAPI (Backend): POST /api/analyze (Transcript)
-        FastAPI (Backend)->>Local NLP (Python): Calculate WPM, Pace, Fillers
-        Local NLP (Python)-->>React UI (Vite): Detailed Feedback
-    and
-        React UI (Vite)->>FastAPI (Backend): POST /api/star-check (Transcript)
-        FastAPI (Backend)->>Groq LLM (Cloud): Verify STAR Method Logic
-        Groq LLM (Cloud)-->>React UI (Vite): STAR Results/Flags
+    participant U as Candidate
+    participant W as Next.js client
+    participant A as FastAPI
+    participant E as Interview engine
+    participant G as Groq
+
+    U->>W: Job description + resume + mode
+    W->>A: POST /api/session
+    A->>E: create_session
+    E->>G: parse role · mine resume claims · build blueprint
+    G-->>E: RoleSpec + PlannedQuestion[]
+    A-->>W: session_id + first question
+
+    loop each turn
+        W->>U: speak question (TTS) + camera preview
+        U->>W: spoken answer
+        Note over W: face analysis runs locally,<br/>only aggregates leave the browser
+        W->>A: POST /api/transcribe (audio)
+        A-->>W: transcript + word timings
+        W->>A: POST /api/session/{id}/answer
+        A->>E: submit_answer
+        E->>E: measure delivery (pace, fillers, pauses, video)
+        E->>G: grade each rubric criterion
+        E->>G: probe · challenge · advance?
+        Note over E: guard rails: depth cap,<br/>duplicate rejection, non-answer handling
+        E-->>A: evaluation + next turn
+        A-->>W: feedback + follow-up or next question
     end
-    
-    User->>React UI (Vite): Completes Session
-    React UI (Vite)->>FastAPI (Backend): POST /api/session-report
-    FastAPI (Backend)->>Groq LLM (Cloud): Aggregate all answers to formulate Summary
-    FastAPI (Backend)-->>React UI (Vite): Render 'Report Tab'
+
+    W->>A: GET /api/session/{id}/report
+    A->>G: write the debrief
+    A-->>W: scores · skills · per-question breakdown
 ```
 
-### Component Breakdown
+### Backend modules
 
-#### FastAPI Endpoints
-- **`POST /api/generate-question`**: Proxies the user's current track record and contextual job description to the Groq LLM, bypassing prompt boundaries to output a fresh, customized question.
-- **`POST /api/transcribe`**: Safely receives a multipart-form audio file buffer, stores it transiently, runs `faster-whisper.transcribe_audio_file`, and wipes the disk trace immediately afterward.
-- **`POST /api/analyze`**: Responsible for the mathematical extraction of NLP variables. Feeds plain text securely into the `src.analysis.full_analysis` function. Calculates speaking duration offsets.
-- **`POST /api/star-check`**: Validates the cognitive quality of a behavioral answer. Checks if the Situation, Task, Action, and Result are explicitly identifiable.
-- **`POST /api/session-report`**: A final rollup endpoint that runs dual executions: standardizing statistical NLP values while also fetching qualitative overarching feedback from the LLM.
+| File | Responsibility |
+|---|---|
+| [`src/config.py`](src/config.py) | Every tunable: weights, thresholds, limits, models |
+| [`src/schemas.py`](src/schemas.py) | Pydantic models shared by the API and engine |
+| [`src/prompts.py`](src/prompts.py) | All prompt templates — the question-quality layer |
+| [`src/planner.py`](src/planner.py) | JD parsing, resume mining, question blueprint |
+| [`src/interview.py`](src/interview.py) | Session state and the cross-questioning state machine |
+| [`src/evaluator.py`](src/evaluator.py) | Rubric grading; scores computed in Python |
+| [`src/analysis.py`](src/analysis.py) | Deterministic delivery metrics from text + word timings |
+| [`src/report.py`](src/report.py) | End-of-session debrief |
+| [`src/store.py`](src/store.py) | SQLite persistence with an in-memory cache |
+| [`src/stt.py`](src/stt.py) | Whisper transcription with word timestamps |
 
-#### Interface Modules
-- **`Sidebar.jsx`**: Central command for user configuration. Ingests Job Descriptions and manages global reset states.
-- **`InterviewTab.jsx`**: The core interactive zone. Cycles between presenting questions via `QuestionCard`, capturing input via `RecordingControls`, and previewing live context via `FeedbackPanel`.
-- **`ReportTab.jsx`**: The final view rendering aggregate data points passed from the backend's `/api/session-report`.
+### API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/session` | Parse the role, plan the interview, return question 1 |
+| `GET` | `/api/session/{id}` | Rehydrate an interview after a refresh |
+| `POST` | `/api/session/{id}/answer` | Grade an answer, return the interviewer's next move |
+| `POST` | `/api/session/{id}/skip` | Abandon the current topic |
+| `POST` | `/api/session/{id}/finish` | End early and build the report |
+| `GET` | `/api/session/{id}/report` | The session debrief |
+| `GET` | `/api/sessions` | History and score trend |
+| `POST` | `/api/transcribe` | Audio → transcript + word timings |
+| `GET` | `/api/config` · `/api/health` | Options and status |
+
+### Frontend
+
+| File | Responsibility |
+|---|---|
+| [`src/app/interview/page.tsx`](frontend/src/app/interview/page.tsx) | Tabs, settings, session restore |
+| [`src/components/interview/InterviewTab.jsx`](frontend/src/components/interview/InterviewTab.jsx) | The turn loop |
+| [`src/components/interview/VideoMonitor.jsx`](frontend/src/components/interview/VideoMonitor.jsx) | Camera + live composure indicators |
+| [`src/components/interview/RecordingControls.jsx`](frontend/src/components/interview/RecordingControls.jsx) | Capture, transcribe, review, submit |
+| [`src/components/interview/FeedbackPanel.jsx`](frontend/src/components/interview/FeedbackPanel.jsx) | Rubric checklist and model answer |
+| [`src/components/interview/ReportTab.jsx`](frontend/src/components/interview/ReportTab.jsx) | Debrief and exports |
+| [`src/components/interview/HistoryTab.jsx`](frontend/src/components/interview/HistoryTab.jsx) | Past sessions and trend |
+| [`src/lib/faceAnalyzer.js`](frontend/src/lib/faceAnalyzer.js) | Local MediaPipe face analysis |
+| [`src/lib/useSpeech.js`](frontend/src/lib/useSpeech.js) | Question text-to-speech |
 
 ---
 
-## 🤝 Contributing & Extension
+## How scoring works
 
-The modular layout makes adding new analytics trivial. If you wish to implement new features like *Video Analysis* (Gaze tracking) or *Tone mapping*:
-1. Construct the calculation model in `src/`.
-2. Expose the execution layer within `api.py`.
-3. Integrate the layout consumption in `FeedbackPanel.jsx`
+Every answer produces three sub-scores, combined with the weights in
+[`src/config.py`](src/config.py):
 
-Pull requests and issue reports are highly appreciated. 
+| Component | Weight | Source |
+|---|---|---|
+| **Content** | 55% | Fraction of rubric criteria met |
+| **Structure** | 25% | Situation / task / action / result completeness, weighted by question kind |
+| **Delivery** | 20% | Pace, filler rate, fluency, and video presence when available |
 
-1. Fork the repo.
-2. Branch out: `git checkout -b feature/NewMetric`
-3. Commit styling: `git commit -m 'Added Gaze Tracking feature'`
-4. Push and submit a PR!
+Delivery renormalises automatically when the camera is off, so audio-only sessions are never
+penalised for missing video.
 
----
+Two deliberate departures from the earlier version:
 
-## 📜 License
+- **No leniency instructions.** The previous prompts told the model to score 8–10 for any decent
+  answer and 85–95 overall. Those are gone; the model is asked for honest judgement.
+- **No polarity sentiment.** Lexicon polarity measured adjective choice, not confidence, and it
+  was 40% of the score. It is replaced by rubric coverage, hedging density and measured delivery.
 
-Distributed under the MIT License. Use it to ace your next job interview!
+## Privacy
+
+- Video is analysed **in your browser**. Frames never leave your machine; only percentages and
+  scores are sent.
+- Audio is uploaded for transcription, written to a temporary file, and deleted immediately
+  afterwards — it is never stored.
+- Resume text is sent to the model to build questions, and is deliberately excluded from
+  browser storage.
+- Sessions live in a local SQLite file scoped to an anonymous browser id. No accounts, no email.
+
+## Configuration
+
+Everything in [`.env.example`](.env.example) is optional except the API key. Useful knobs:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `CAREERPILOT_MAX_PROBE_DEPTH` | `2` | Follow-ups allowed per topic |
+| `CAREERPILOT_SATISFACTION` | `0.75` | Rubric coverage that counts a topic as covered |
+| `CAREERPILOT_WHISPER_MODEL` | `small` | `tiny` is faster, `distil-large-v3` is more accurate |
+| `CAREERPILOT_ALLOWED_ORIGINS` | localhost | CORS allowlist — set this before deploying |
+| `CAREERPILOT_RATE_LIMIT` | `60` | Requests per minute per IP |
+
+## Roadmap
+
+Ideas that would extend this further:
+
+- Real accounts, so history follows you across devices.
+- A coding round (Monaco + judge) for technical loops.
+- Prosody analysis from the waveform — pitch variance, volume, energy.
+- Interviewer personas (friendly, sceptical, distracted).
+- Peer comparison against anonymised score distributions.
+
+## License
+
+MIT. Use it to ace your next interview.

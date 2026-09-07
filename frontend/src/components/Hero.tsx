@@ -1,43 +1,67 @@
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-50 via-white to-white"></div>
-      <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/3">
-        <div className="w-96 h-96 bg-blue-100 rounded-full blur-3xl opacity-50"></div>
-      </div>
-      <div className="absolute bottom-0 left-0 translate-y-1/3 -translate-x-1/3">
-        <div className="w-96 h-96 bg-blue-50 rounded-full blur-3xl opacity-60"></div>
-      </div>
+    <section className="relative pt-36 pb-24 lg:pt-48 lg:pb-32">
+      <div className="mx-auto max-w-6xl px-6 lg:px-10">
+        <div className="max-w-3xl">
+          <p className="eyebrow mb-7">Adaptive interview practice</p>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 text-blue-700 font-medium text-sm mb-8 shadow-sm border border-blue-100">
-          <Sparkles className="w-4 h-4" />
-          <span>Master Your Next Interview</span>
+          <h1 className="font-display text-[3.25rem] leading-[1.04] tracking-[-0.015em] text-ink sm:text-[4.25rem] lg:text-[5rem]">
+            Practise with an interviewer
+            <br />
+            that <em className="italic">digs deeper</em>.
+          </h1>
+
+          <p className="mt-9 max-w-xl text-lg leading-relaxed text-ink-2">
+            Most practice tools ask a question, accept whatever you say, and hand back a
+            flattering number. This one reads the job description, plans its questions around
+            what the role actually needs, and follows up when an answer is thin.
+          </p>
+
+          <div className="mt-11 flex flex-wrap items-center gap-4">
+            <Link href="/interview" className="btn btn-primary btn-lg">
+              Start an interview
+            </Link>
+            <a href="#how" className="btn btn-secondary btn-lg">
+              See how it works
+            </a>
+          </div>
         </div>
-        
-        <h1 className="text-5xl md:text-6xl lg:text-7xl font-extrabold text-gray-900 tracking-tight mb-8">
-          Ace Your Interviews with <br className="hidden md:block" />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-blue-400">
-            AI-Powered Coaching
-          </span>
-        </h1>
-        
-        <p className="max-w-2xl mx-auto text-xl text-gray-600 mb-10 leading-relaxed">
-          Practice dynamically generated questions, receive real-time speech analysis, and perfect your behavioral responses using the STAR method.
-        </p>
-        
-        <div className="flex flex-col sm:flex-row justify-center gap-4">
-          <Link href="/interview" className="inline-flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5">
-            Start Practicing Now
-            <ArrowRight className="w-5 h-5" />
-          </Link>
-          <Link href="/interview" className="inline-flex justify-center items-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 px-8 py-4 rounded-full font-semibold text-lg transition-all shadow-sm hover:shadow-md">
-            View Demo
-          </Link>
+
+        {/* The loop, stated plainly — it is the product. */}
+        <div
+          id="how"
+          className="mt-24 lg:mt-32 border-t border-line pt-12 scroll-mt-24"
+        >
+          <div className="grid gap-x-10 gap-y-12 sm:grid-cols-3">
+            {[
+              {
+                step: "01",
+                title: "It reads the role",
+                body:
+                  "The job description becomes a structured brief — seniority, ranked skills, domain. Your resume becomes a set of claims worth challenging.",
+              },
+              {
+                step: "02",
+                title: "It asks, then presses",
+                body:
+                  "Every question carries criteria a complete answer must meet. Miss them and the follow-up quotes your own words back at you.",
+              },
+              {
+                step: "03",
+                title: "It tells you the truth",
+                body:
+                  "Scores come from which criteria you actually met, not from a model's mood. You see the checklist that produced the number.",
+              },
+            ].map((item) => (
+              <div key={item.step}>
+                <div className="font-display text-3xl text-ink-4">{item.step}</div>
+                <h3 className="mt-4 text-[15px] font-semibold text-ink">{item.title}</h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{item.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

@@ -5,9 +5,9 @@ import Footer from "@/components/Footer";
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-paper">
       <Navbar />
-      <main className="flex-grow">
+      <main className="flex-1">
         <Hero />
         <Features />
       </main>

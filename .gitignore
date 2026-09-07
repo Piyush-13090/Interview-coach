@@ -1,6 +1,21 @@
+# Python
 venv/
+.venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 .env
-frontend/node_modules/
+
+# Data
+*.db
+*.db-journal
+temp_audio_*
+
+# Node
+node_modules/
+frontend/.next/
+frontend/out/
 frontend/dist/
+
+# OS / editors
+.DS_Store

@@ -1,54 +1,85 @@
-import { BrainCircuit, Mic, Target, FileSearch } from "lucide-react";
-
-const features = [
+const capabilities = [
   {
-    title: "Context-Aware Questions",
-    description: "Upload your resume and the job description. Our AI generates highly targeted questions tailored to the specific role.",
-    icon: FileSearch,
+    label: "Question quality",
+    title: "Built from the role, not from a list",
+    body:
+      "The posting is parsed into ranked skills and a seniority level, then a question plan is drawn up to cover them deliberately — escalating in difficulty, with at least one question that quotes a claim from your resume back at you.",
   },
   {
-    title: "Real-time Transcription",
-    description: "Speak your answers naturally. Lightning-fast speech-to-text accurately captures your responses as you go.",
-    icon: Mic,
+    label: "Cross-questioning",
+    title: "It follows up",
+    body:
+      "Vague answer? It presses for the number, for what you personally did, for the trade-off you skipped. Capped at two follow-ups per topic, so it digs without grinding.",
   },
   {
-    title: "STAR Method Validation",
-    description: "Automatically analyzes your behavioral answers to ensure you're hitting the Situation, Task, Action, and Result components.",
-    icon: Target,
+    label: "Video",
+    title: "Composure, measured locally",
+    body:
+      "Eye contact, head stability and presence, analysed entirely in your browser. Only the summary numbers are sent — no frames ever leave your machine.",
   },
   {
-    title: "Deep Metrics Analysis",
-    description: "Track your speaking pace, filler words, confidence score, and vocabulary complexity for actionable feedback.",
-    icon: BrainCircuit,
+    label: "Delivery",
+    title: "Pace from real speaking time",
+    body:
+      "Word-level timestamps separate speech from silence, so thinking time is not counted against your pace. Filler rate, pause structure and hesitation come from the same source.",
+  },
+  {
+    label: "Scoring",
+    title: "A checklist, not a verdict",
+    body:
+      "Each question ships with observable criteria. The model judges whether each was met; the score is arithmetic on that. Same answer, same number, every time.",
+  },
+  {
+    label: "Progress",
+    title: "Evidence you are improving",
+    body:
+      "Every session is kept. Come back in three weeks and see whether your filler rate actually fell and your scores actually moved.",
   },
 ];
 
 export default function Features() {
   return (
-    <section className="py-24 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Intelligent Feedback on Every Answer</h2>
-          <p className="text-lg text-gray-600">
-            Our platform doesn't just evaluate what you say—it analyzes how you say it, giving you the edge you need to succeed.
-          </p>
+    <section id="capabilities" className="scroll-mt-24 border-t border-line bg-surface">
+      <div className="mx-auto max-w-6xl px-6 py-24 lg:px-10 lg:py-32">
+        <div className="max-w-2xl">
+          <p className="eyebrow mb-6">Capabilities</p>
+          <h2 className="font-display text-4xl leading-tight tracking-[-0.01em] text-ink sm:text-5xl">
+            A practice interview that pushes back
+          </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {features.map((feature, index) => (
-            <div 
-              key={index} 
-              className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all group"
-            >
-              <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                <feature.icon className="w-7 h-7" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">{feature.title}</h3>
-              <p className="text-gray-600 leading-relaxed">
-                {feature.description}
-              </p>
+        <div className="mt-16 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          {capabilities.map((item) => (
+            <div key={item.label} className="bg-surface p-8 lg:p-9">
+              <p className="eyebrow">{item.label}</p>
+              <h3 className="mt-5 text-lg font-semibold leading-snug text-ink">{item.title}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-ink-2">{item.body}</p>
             </div>
           ))}
+        </div>
+
+        <div id="privacy" className="mt-24 scroll-mt-24 border-t border-line pt-12">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_1.4fr]">
+            <div>
+              <p className="eyebrow mb-5">Privacy</p>
+              <h2 className="font-display text-3xl leading-tight text-ink">
+                Nothing leaves your machine that does not have to
+              </h2>
+            </div>
+            <dl className="space-y-6 self-center">
+              {[
+                ["Video", "Analysed in the browser. Frames are never uploaded — only percentages."],
+                ["Audio", "Sent for transcription, written to a temporary file, deleted immediately after."],
+                ["Resume", "Used to build questions. Deliberately excluded from browser storage."],
+                ["Sessions", "Stored locally against an anonymous browser id. No accounts, no email."],
+              ].map(([term, description]) => (
+                <div key={term} className="flex flex-col gap-1 border-b border-line pb-6 last:border-0 sm:flex-row sm:gap-8">
+                  <dt className="w-28 shrink-0 text-sm font-semibold text-ink">{term}</dt>
+                  <dd className="text-sm leading-relaxed text-ink-2">{description}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </div>
     </section>

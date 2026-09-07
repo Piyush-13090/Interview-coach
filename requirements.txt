@@ -1,15 +1,17 @@
-streamlit
-faster-whisper
-sounddevice
-numpy
-scipy
-textblob
-nltk
-matplotlib
-plotly
-pypdf2
-groq
-python-dotenv
-fastapi
-uvicorn
-python-multipart
+# --- API ---------------------------------------------------------------------
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+python-multipart>=0.0.9,<1.0
+pydantic>=2.9,<3.0
+
+# --- LLM ---------------------------------------------------------------------
+groq>=0.11,<2.0
+python-dotenv>=1.0,<2.0
+
+# --- Speech-to-text ----------------------------------------------------------
+faster-whisper>=1.0,<2.0
+
+# Removed in v2 and no longer imported anywhere:
+#   streamlit, sounddevice, scipy, matplotlib, plotly, pypdf2  -- unused
+#   textblob, nltk  -- lexicon polarity was a poor confidence proxy and was
+#                      replaced by rubric coverage plus measured delivery metrics
