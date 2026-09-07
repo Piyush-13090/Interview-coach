@@ -10,6 +10,29 @@ import { readSession, getHealth } from '@/api.js';
 const STORAGE_KEY = 'careerpilot:active-session';
 const SETTINGS_KEY = 'careerpilot:settings';
 
+// Free hosting tiers suspend idle services and take up to a minute to wake.
+// A single health check would report a perfectly healthy backend as dead, so
+// retry across that window before giving up.
+const WAKE_RETRY_DELAYS_MS = [2000, 5000, 10000, 20000, 30000];
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitForBackend(
+  onAttempt: (attempt: number, total: number) => void,
+): Promise<{ llm_configured: boolean } | null> {
+  const total = WAKE_RETRY_DELAYS_MS.length + 1;
+  for (let attempt = 0; attempt <= WAKE_RETRY_DELAYS_MS.length; attempt++) {
+    try {
+      return await getHealth();
+    } catch {
+      if (attempt === WAKE_RETRY_DELAYS_MS.length) return null;
+      onAttempt(attempt + 1, total);
+      await sleep(WAKE_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  return null;
+}
+
 type Role = {
   title?: string;
   seniority?: string;
@@ -90,6 +113,7 @@ export default function InterviewApp() {
   const [restoring, setRestoring] = useState(true);
   const [backendDown, setBackendDown] = useState(false);
   const [modelMissing, setModelMissing] = useState(false);
+  const [waking, setWaking] = useState(0);
 
   // Restore any interview that was in progress.
   useEffect(() => {
@@ -98,14 +122,14 @@ export default function InterviewApp() {
     })();
 
     async function restore() {
-      try {
-        const health = await getHealth();
-        setModelMissing(!health.llm_configured);
-      } catch {
+      const health = await waitForBackend(attempt => setWaking(attempt));
+      if (!health) {
         setBackendDown(true);
         setRestoring(false);
         return;
       }
+      setWaking(0);
+      setModelMissing(!health.llm_configured);
 
       if (!savedId) { setRestoring(false); return; }
       try {
@@ -173,8 +197,14 @@ export default function InterviewApp() {
 
   if (restoring) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-paper">
+      <div className="flex h-screen w-full flex-col items-center justify-center gap-5 bg-paper">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-line-2 border-t-ink" />
+        {waking > 0 && (
+          <p className="max-w-xs text-center text-[13px] leading-relaxed text-ink-3">
+            Waking the server up — free hosting suspends it when idle. This can take
+            about a minute the first time.
+          </p>
+        )}
       </div>
     );
   }
@@ -225,10 +255,17 @@ export default function InterviewApp() {
 
         {backendDown && (
           <div className="border-b border-ochre/20 bg-ochre-soft px-5 py-2.5 text-center text-sm text-ochre print:hidden">
-            Can&rsquo;t reach the backend. Start it with{' '}
+            Can&rsquo;t reach the backend at{' '}
             <code className="rounded bg-white/60 px-1.5 py-0.5 font-mono text-xs">
-              uvicorn api:app --reload --port 8000
+              {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}
             </code>
+            .{' '}
+            <button
+              onClick={() => window.location.reload()}
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              Retry
+            </button>
           </div>
         )}
 
